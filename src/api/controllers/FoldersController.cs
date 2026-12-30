@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Android.App;
 using CommunityToolkit.Maui.Storage;
 using EmbedIO;
 using EmbedIO.Routing;
@@ -49,6 +50,43 @@ public class FoldersController : Controller {
 
     [Route(HttpVerbs.Get, "/folders/pick")]
     public async Task Pick() {
+#if ANDROID
+        if (
+            OperatingSystem.IsAndroidVersionAtLeast(30) &&
+            !Android.OS.Environment.IsExternalStorageManager
+        ) {
+            // Request external storage management permission
+            Activity? activity = Platform.CurrentActivity;
+
+            if (activity == null) {
+                await SendInternalServerError();
+                return;
+            }
+
+            Android.Content.Intent intent = new(
+                Android.Provider.Settings.ActionManageAppAllFilesAccessPermission,
+                Android.Net.Uri.Parse($"package:{activity.PackageName}")
+            );
+
+            activity.StartActivity(intent);
+
+            await SendJson(new { cancelled = true });
+            return;
+        }
+
+        if (!OperatingSystem.IsAndroidVersionAtLeast(30)) {
+            // Request storage write permission
+            PermissionStatus status = await MainThread.InvokeOnMainThreadAsync(
+                Permissions.RequestAsync<Permissions.StorageWrite>
+            );
+
+            if (status != PermissionStatus.Granted) {
+                await SendJson(new { cancelled = true });
+                return;
+            }
+        }
+#endif
+
         FolderPickerResult result = await FolderPicker.Default.PickAsync(new());
 
         if (result.IsCancelled || result.Folder == null) {
