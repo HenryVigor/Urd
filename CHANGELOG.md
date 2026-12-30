@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix files not tracking on some devices
+
 ## [0.1.0] - 2026-12-26
 
 _Initial release._
